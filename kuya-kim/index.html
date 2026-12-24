@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open your gift</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1437">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Your gift">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;background:#0b1437;overscroll-behavior:none}
+canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;image-rendering:crisp-edges;image-rendering:pixelated}
+button{appearance:none;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tap{position:fixed;top:0;left:0;width:100%;height:100%;outline:0}
+#tap:focus-visible{outline:4px solid #ffd45e;outline-offset:-8px}
+#again{position:fixed;left:12px;bottom:12px;width:48px;height:48px;background:#c8202f;color:#fff;box-shadow:0 4px 0 #7d0f1c}
+#again:focus-visible{outline:3px solid #0b1437;outline-offset:3px}
+#again[hidden]{display:none}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;-webkit-clip-path:inset(50%);clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<button id="tap" aria-label="Open the gift"></button>
+<button id="again" aria-label="Replay" hidden><svg width="24" height="24" viewBox="0 0 12 12" fill="currentColor" shape-rendering="crispEdges"><path d="M3 1h5v1H3zM2 2h1v1H2zM1 3h1v5H1zM2 8h1v1H2zM3 9h5v1H3zM8 8h1v1H8zM9 6h1v2H9zM8 0h1v5H8zM5 4h4v1H5zM6 3h3v1H6zM7 2h2v1H7z"/></svg></button>
+<p id="say" aria-live="polite"></p>
+<script>
+{
+// dx: offset from the middle of the box, delay: seconds before this face rises
+const FACES = [
+Object.assign({dx:-22, delay:0}, {"w": 50, "h": 62, "pal": ["#85615a", "#352a3a", "#bebecf", "#6c5354", "#ae877b", "#332430", "#131125", "#42404d", "#3d313b", "#ad8880", "#4b3036", "#0a0516", "#906a65", "#6f5765", "#c49e90", "#825358", "#c1cff1", "#241a2a", "#2f2d3c", "#5c343c", "#714f4e", "#92716b", "#916e64", "#281725", "#6b5b5d", "#ab8974", "#483940", "#604245", "#49445e", "#a4877f", "#ac99a5", "#b2a7af", "#4e3840", "#7f615f", "#987475", "#958ead", "#bd9386", "#713e46", "#855c59", "#837476", "#2d2031", "#957a84", "#9b6e6f", "#5a4348", "#594a50", "#1e1124", "#b1847e", "#d3b1a3", "#574653", "#222133", "#bf9c92", "#ad9291", "#795652", "#a28172", "#3d232b", "#9d786f", "#3d2c36", "#373543", "#453b4b", "#191120"], "rows": ["..................................................", "..................................................", "........................d.........................", ".....................IooMMd.......................", "....................MMoqW8Md......................", "...................IIIIEWMMMdd....................", "............D3DDoDM888818M88qIIM..................", "...........IoooooIqqEJh188588qqqqMMM..............", "..........DIIIIoHIqqEJJE88555UqIqqUwMd............", ".........DooIqqwqqq5EJEE8hJE8qqqIUwwUwr...........", ".......uDDoIUn5UqUU58881JJE558888UHwUwH33FF.......", ".....DDDooqEE58U8q85855EJ5qq88EJ5UHwwwwwHHFd......", ".....oIIqqqUqqqqqqqqqqIqE5q5E5hEwHaHq5nUwHwdd.....", ".....M8118qH33oHU55UUqoqU5U8555UrHwHw5JUwUUwd.....", ".....7EEW8qH333HUUqUUwHaHHHqU5UHHSwHwUEnJJ5qwd....", ".....711W8I3333wUHwUHxxttxwHwwwawwar3UE6XXn5qUM...", ".....W171Ewxxa3SHwaxxtll0QS3rrQQQkkkkwJJE55558q...", ".....EEEE53xlkar3rl9xtOtORrrrQTmmckkkr5Jnn5nnE....", "......1EEWFFFylcclllxQTtttkrkQcTTTcxQkannnnnn.....", "......WWsz2uuFxltx33xlTTTlckkcccTTTccxr5n55n5.....", ".......Wzg22vo33wUE5Hk0cclck3333xTTTTcxHnnUUU.....", "........zg22PxxxltxHH3QcccxkrUnnUH3l44T3nnU5U.....", ".......dzg22Tlllltlx33QcTCkrrr3x3HwrT44xnX5UU.....", "........zg2PT0kSaaarrk04ecrrrr3xxxxkc9OtaX5qI.....", "........zg2OAAeRlxxxxl4AeTx3aaSSSSrk09OtHJnqq.....", "........zg2OeeeLeA49O44AA4mlx3xxxkkQ09OPHnnUq.....", ".......czg2OAAeLLeAAAAAAA4TKK9Tcc44444OPjjwwM.....", "......Afzg2OOeeLLeAA4KAAAAKKKAeLLeeAA9OPCffF......", "......AKug2PAAeee4T4AKALAKKKKOLLeeAAA9PyCCf.......", "......Aeug2tAAA4T094AKKOKKKKKK4eeAAA49PCCc........", "......LAug294KTcm9O0CfGKGGKKc9T444449yyCBc........", "......epP2vTTTcT9OOCjjfCkjjjC9TT444T9yyTCC........", ".......AP2PTTTcTOOO9lkjjjjrkc99mTTTcyyyT0K........", ".........2tmmm0ltOOOeO9Cc999999l0c0QyyymAA........", "..........tmmm0QkBBBBfy9ycGGcTl000QQyyc44.........", "..........tTmmTTcGGGGfBBBfffjjkcl0Q0yy............", "..........tTTmTTTcCffGGGGGffGclm000cyF............", "..........PmmmT4TccccCGGCCccclcc00mcF.............", "..........vmmmm44TccCCCCcccccllc0mmCF.............", "...........DmmmTA44999999TTTTTc000Qy..............", "...........vxmmT4AeA9OAAAAA4RTc00QQF..............", "...........uFlmT4AeeeOOOOOO44Tc0QkFu..............", "...........Pxxlll4AeeOOOOO499c0QkxF...............", "...........tcQQxxlT9eOOO9TTTcQQkkxF...............", "...........tT0Qkkkx0mTmc00cQkkkkkx................", ".........vPtmm0QkQkkQQQxQkkkkkkkQG................", "......ssLeeRmmm0QQQQkkkkkkkkkkkQC.................", "...sssiNxppRRmmm0QQQQQQQkkkkQQQQc.................", ".sW7VVVihRppRRTm00QQQQQQkkkkQQQQcd................", "7777VVViN8pppRRT0000QQQQkkkkQQQCTnss..............", "777VViiiiNqpppRRm0000QQQQQQQQQQcTSEEE.............", "777VViiiiiNqppppRmm00QQQQQQQQQ0cTShhh.............", "7777ViiiiiN61RppRRmm000QQQQQ000c4ShXh.............", "7777VViiiNNN6hHRRRmmm00QQQQQ000mmnhXh.............", "7777VVVViiNNN66h3Rmm000QQQQQ000maXXh..............", "7777VVVVVViNN6666h3m00000Q00mm0aJXh...............", "7777VVVViiiiNNN6666bnarkkxxxxrnbXh................", "7777VVVVViiiiiNNN666bbbbbbbbbbbXXX................", "7777VVVVVVViiiiiiN666bbbbbbbbbXXXh................", "7777VVVVVVViiiiViiN66666bbbbbbXXXh................", "VVVVVVVVVVViiiiiViiN66666bbbbXXXhh................", "VVVVVVVVVVViiiiiiVViNJ3q6XXXXhhhhh................"]}),
+Object.assign({dx:22, delay:0.7}, {"w": 50, "h": 71, "pal": ["#575558", "#b58973", "#363134", "#87645e", "#c2aaa8", "#c39688", "#37374f", "#e7b9a7", "#5c4b47", "#954442", "#171320", "#a57667", "#ab8372", "#29242c", "#48464b", "#f1d0a0", "#a78b81", "#d67f83", "#42353e", "#7b5447", "#cf9d85", "#e2ba93", "#925e54", "#98a6cb", "#3f1b1e", "#444250", "#ba9786", "#d4c9d7", "#856e6a", "#2a2735", "#8d6f63", "#b06c69", "#e0ac9a", "#8d6554", "#e9d2b5", "#463535", "#61443f", "#464142", "#2c2428", "#a78074", "#39373e", "#d4ac8d", "#615358", "#706c7d", "#cb8a83", "#c8a188", "#8e675c", "#120e16", "#be8876", "#56525f", "#4c516b", "#c49783", "#21171e", "#7e4c48", "#eebea2", "#ccaea2", "#755d54", "#d9aa8c", "#9b7365", "#a49395"], "rows": ["..................................................", "..................................................", "..................................................", "........................N.........HN..............", "....................0eEeEdppt.....NNNGG...........", "..................NpeEEeeEdCdOnnO6ppGGiNN.........", ".................Ope0EEddECCdt6p66ttdd2ENN........", "...............O6pEeeeECdddLLLdaLLLLLd222EE.......", "..............OO6tde0eE2ddLLLCCLLLLLLLCC2BBB......", ".............OO6tEeeBBB2dddLBB2CLLLLLdC2BBBCi.....", "............O66ttEEEBBe22LL2B22BCLLLLLd22BBdi.....", "...........O6O6ttddd2ee2EdCBBCC22CLLLLLC2B0BCi....", "...........OOO6taad22ee22C2222CB22CLLLCdC222CC....", "..........OOO6ttatddBBBB0BC22CC2222CLLC22C22CC....", ".........OO6OOtaaata20e00B2222QCC2BQdLCCBBBCCC....", ".........6OOO6aaaadd222B0B2BB2C22B8zCLdCB2CCQCC...", ".........ppO6aaaaaddddCCBBB8888888U8B2CC2B2QQCCi..", "........ppNptaaaaaddddz888UUUUUU88U8BB22222CQCCC..", "........ppptttLttaddCz8AAUUuuuUUUUUU88zB22QCQQCCz.", ".......EpptttaataQdCCzAUUuuuuuuUUuuu8882ddQQQQCC..", ".......epttaaaatQQzzzUuuucDDuuuuuuuu8U8zdQQQQQCC..", ".......ettaaaddddzUUUucqqqqDuDqucccuUUU8QLQQQQCC..", ".......EdaaaaiGtzUUUUUuqTTqgqqquqJPcuUuUzQdQQQCB..", ".......EdaadisGi8UUs8888suDqqqqcPPPcuUuUzQQQQQC2..", "......EdddEEsgsGsuuuUUzzzAKcPPPPPPPDuUUU8QQQQQCC..", "......EdEEEG44XXgggggDW3AA3cPPPPPcu88zz88CQQQQQ...", "......EtEeNBCQAAU33uggUjjKKcPPPPcKAz88z88zQQQQi...", "......ttEiGzQCgqqqqusgqDAAjW1PPcxjjjjKK3U8QQQQ....", "......ttiiXrG3qq3Gie00GsDuAxkJPbjjssUUU8AAzQLQ....", "......aaiQgTuJJ1W3sGezXs3DDASSVbjsssss3KK3AAzC....", "....ISS3tprruFFFJcqqggDqqJJjjDKKUsGi0GG8KK3iGd....", "...999IwGHnr3JJJJqDKKKWDqJPAj1xAAqgsGs3zAK36Oi....", "...99vRmsHrrU55555555qqqqD3omMmAKPDKKDcWccKdi.....", "...IvwMmAHr435ww777777yyyT8jSSPAuP5DKWgc1Pui......", "...wwwMRAXr4gDw7777777777gAkSSkA3PPJyFJPPPDA3.....", "....wwMR3X44Tj5777wwww775R1SSSSWjk777wwwwPDRR.....", "....57kwDX4455KD77wwwwPDjMSSySSPj5wwwwwwwwDm......", "....5ww7DXgg55wPbD5bD5b1SSSSSSwkkjwwwwwwww5.......", ".....IMw5XggD5MMMMMMkkMwkkkkkkwkV1xDwwwww5D.......", "......5w54gDDbbbbbmmMMmRRoRbMMmmMMkkbWWbbbD.......", "......4754DDWbbbjRmbMMMmmRRmmmRRRmbMMMkkM1D.......", "......N554qDDcbmRjD5Pww777DmmRRRmbbmmbbbbb........", "......Eti4qcD51xKccP777SS775DDcccPcWmmbbb.........", "......Eta4JPcPP1cKjc1kkVSSSS7kkPPPqWKRbbb.........", "......ttLXPJ1PVk1KLjxxmmmmIMMMMMM1Wxjjbbb.........", "......ptaXqJPPVVVVP3qJyyyF11bcmK3ooWW11b..........", ".......daXgPP1kVVVVIIvPPyyyyyyJcAoW1kk1b..........", "......EatXsc11kVVVVMvhhhIhIIIMbRRDJVVkb...........", "......ELi4sW111VVVVJ1vvhhhhhhhhvMJFVkbb...........", "......ELG4X3W11VVVVkPPMIIIIvvvmbPFFkbb............", ".......0X4XsKc1VVVVVkPP1bbbbbbb1kVF1b.............", ".......XX4gs3KckVVSSVVkkkPPkkkkkVVJ1..............", "........44g3jKKckVSSSSSSSSSSSVVVVV1D..............", "........44qcjjjxckVVSSSSSSSSSVVVV1................", ".......44TqcWjjjKW1kVVSSSSSSVVVk1.................", ".......T4Tq1cxjjjjKW1kkkkkVkkk11..................", "......TT4TJJ1cxxjjjjjxWbb111bbxK..................", "......FqTqJFJcWxxxjjjjxxjxKKKxK...................", "....y.fVqqFFFJcWWxxxxxxxxWWWKKD...................", ".HHyflflJJFlFFPcWWxxxxxxWWWWKWW...................", "HNNTffflFFFllFJ1cWWxxxxxxWWKKW....................", "H0epTfffFFllllFJcDWWxxxxxWWKWW....................", "000eegfllllllFFF1cWWWxxxxxxWWW....................", "e00eeesFflllllFFJcDWWWxxxxWWb3t...................", "ee00eeeegfllllFFJccDWWWWWWWWWzddp.................", "eee00eeeEgllllFFJqcDWWWWWWWWKQaddi................", "eeee0eeeEEsllFFFJcccWWWWWWWWjQadddi...............", "eeee00eeeEE0FlFFJPcccWWWWWWWjCaddQEEE.............", "EEEEe00eeEEEeqlFFJ1cWWWWWWWxjCdQddd22E............", "eEEEEe00eEEEEEsFFJJ1cWWWWWWjACddQdddE2EN..........", "00eEEEe0eeEEEeEeqJJJqcDDDDWjz2dddddddE22N........."]})
+];
+const HEARTS = false;
+
+// 5x7 pixel letters
+const FONT = {
+M:'10001 11011 10101 10101 10001 10001 10001', E:'11111 10000 10000 11110 10000 10000 11111',
+R:'11110 10001 10001 11110 10100 10010 10001', Y:'10001 10001 01010 00100 00100 00100 00100',
+C:'01111 10000 10000 10000 10000 10000 01111', H:'10001 10001 10001 11111 10001 10001 10001',
+I:'11111 00100 00100 00100 00100 00100 11111', S:'01111 10000 10000 01110 00001 00001 11110',
+T:'11111 00100 00100 00100 00100 00100 00100', A:'01110 10001 10001 11111 10001 10001 10001',
+J:'00111 00010 00010 00010 00010 10010 01100', O:'01110 10001 10001 10001 10001 10001 01110',
+P:'11110 10001 10001 11110 10000 10000 10000', N:'10001 11001 10101 10011 10001 10001 10001',
+U:'10001 10001 10001 10001 10001 10001 01110', K:'10001 10010 10100 11000 10100 10010 10001',
+',':'00000 00000 00000 00000 00100 00100 01000', ' ':'00000 00000 00000 00000 00000 00000 00000'};
+for (const k in FONT) FONT[k] = FONT[k].split(' ');
+
+// what each firework writes: text, letter size, colours, launch time
+const LINES = [
+  {s:'MERRY', k:2, col:['#ffffff','#d8ecff'], at:1.5},
+  {s:'CHRISTMAS,', k:2, col:['#ff6b6b','#ff9a8b'], at:2.7},
+  {s:'KUYA', k:3, gap:7, col:['#ffd45e','#fff0a8'], at:3.9},
+  {s:'KIM', k:3, col:['#ffd45e','#fff0a8'], at:4.6}];
+const FLY = .8, BURST = .75, FORM = 1.1;      // rocket, explosion, sparks gathering into letters
+const OPEN = 1.1, RISE = 6.8, RISE_LEN = 2.2, DONE = RISE + RISE_LEN + Math.max(...FACES.map(F => F.delay));
+const BW = 100, BH = 28;                        // box size
+const SPARK = [['#ff5d73','#ffc2c9'],['#ffd45e','#fff3bd'],['#5fe0a0','#d3ffe6'],['#6fc3ff','#dcf1ff'],['#ff9d4d','#ffe0bd']];
+
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.random() * a.length | 0];
+const clamp = x => Math.max(0, Math.min(1, x));
+const smooth = x => (x = clamp(x), x * x * (3 - 2 * x));
+const out = x => 1 - (1 - clamp(x)) ** 3;
+const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+for (const F of FACES) {
+  F.pic = document.createElement('canvas'); F.pic.width = F.w; F.pic.height = F.h;
+  const f = F.pic.getContext('2d'), key = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  F.rows.forEach((r, y) => [...r].forEach((ch, x) => {
+    if (ch !== '.') { f.fillStyle = F.pal[key.indexOf(ch)]; f.fillRect(x, y, 1, 1); }
+  }));
+}
+
+let W, H, bx0, bx1, floor, rim, bg, snow = [], sparks = [], rockets = [], hearts = [], letters = [];
+let t = -1, clock = 0, nextShow = 0, nextHeart = 0, last = 0;   // t < 0 means still wrapped
+
+const width = L => (L.s.length * 6 - 1) * L.k;
+
+function layout() {
+  const d = Math.min(devicePixelRatio || 1, 3);
+  const r = cv.getBoundingClientRect(), w = r.width * d, h = r.height * d;
+  const wide = w > h * 1.15;
+  const z = Math.max(1, Math.floor(wide ? Math.min(w / 240, h / 128) : Math.min(w / 126, h / 200)));
+  W = cv.width = Math.ceil(w / z); H = cv.height = Math.ceil(h / z);
+  floor = Math.round(H - Math.max(4, (H - (wide ? 128 : 200)) * .35));
+  rim = floor - BH;
+  const gapAfter = i => i === LINES.length - 1 ? 0 : LINES[i + 1].gap || 5;
+  const textH = LINES.reduce((n, L, i) => n + L.k * 7 + gapAfter(i), 0), faceH = Math.max(...FACES.map(F => F.h));
+  let cx, y;
+  bx0 = Math.round(W / 2);
+  if (wide) {
+    const gap = Math.min(40, Math.round((W - 118 - BW) / 3)), l = Math.round((W - 118 - BW - gap) / 2);
+    cx = l + 59; bx1 = l + 118 + gap + BW / 2;
+    y = Math.round((rim - faceH + floor - textH) / 2) - 4;
+  } else { cx = bx1 = bx0; y = Math.max(3, Math.round((rim - faceH + 4 - textH) / 2)); }
+  // letters keep their own random spark directions across resizes
+  LINES.forEach((L, li) => {
+    const x0 = Math.round(cx - width(L) / 2);
+    L.cx = cx; L.cy = y + L.k * 3.5;
+    let n = 0;
+    const list = letters[li] || (letters[li] = []);
+    [...L.s].forEach((ch, i) => FONT[ch].forEach((row, ry) => [...row].forEach((b, rx) => {
+      if (b === '1') for (let a = 0; a < L.k * L.k; a++) {
+        const p = list[n] || (list[n] = {a: rnd(0, 6.283), v: Math.sqrt(Math.random()) * 46 + 6, d: rnd(0, .35), c: pick(L.col), ph: rnd(0, 6.283)});
+        p.x = x0 + (i * 6 + rx) * L.k + a % L.k; p.y = y + ry * L.k + (a / L.k | 0); n++;
+      }
+    })));
+    y += L.k * 7 + gapAfter(li);
+  });
+  const want = Math.min(260, Math.round(W * H / 3800) * 20);
+  if (snow.length !== want || snow.w !== W) snow = Array.from({length: want}, () => ({x: rnd(0, W), y: rnd(0, H), v: rnd(7, 22), p: rnd(0, 6.283), s: Math.random() < .16 ? 2 : 1}));
+  snow.w = W;
+  paintBackground();
+}
+
+function paintBackground() {
+  bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+  const b = bg.getContext('2d');
+  const R = (c, x, y, w, h) => { b.fillStyle = c; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  let seed = 7; const rs = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const sky = ['#0b1437','#0f1b47','#142456','#1b2f67','#243c78','#30508c'], hz = floor - 12, bh = Math.ceil(hz / 6);
+  sky.forEach((c, i) => {
+    R(c, 0, i * bh, W, bh + 40);
+    if (i) for (let x = 0; x < W; x++) { if (x % 2) R(c, x, i * bh - 1, 1, 1); if (x % 4 === 0) R(c, x, i * bh - 3, 1, 1); }
+  });
+  for (let i = 0; i < W * H / 420; i++) R(rs() < .3 ? '#ffffff' : '#7f9bd6', rs() * W, rs() * hz * .75, 1, 1);
+  // far hills, pines, then the snowy ground
+  for (let x = 0; x < W; x++) { const y = hz - 9 - Math.sin(x / 23) * 5 - Math.sin(x / 9 + 1) * 2; R('#3f619b', x, y, 1, H); }
+  const pine = (x, base, h, c, s) => { for (let i = 0; i < h; i++) { const w = 1 + (i % 6) * 1.1 + i * .34; R(c, x - w, base - h + i, w * 2 + 1, 1); if (i % 6 < 2) R(s, x - w, base - h + i, w + 1, 1); } R('#3a2430', x - 1, base, 3, 3); };
+  for (let x = 4; x < W; x += 9 + rs() * 9) pine(x, hz + 1, 14 + rs() * 10, '#1d4a55', '#7fa6c4');
+  for (const [x, h] of [[.05, 40], [.17, 28], [.86, 30], [.96, 44]]) pine(Math.round(x * W), hz + 5, h, '#12403c', '#e4f1ff');
+  for (let x = 0; x < W; x++) { const y = hz + 2 - Math.sin(x / 31 + 2) * 3; R('#dcebff', x, y, 1, H); R('#ffffff', x, y, 1, 2); }
+  for (let i = 0; i < W / 3; i++) R('#b9d0f2', rs() * W, floor + 2 + rs() * (H - floor), 2 + rs() * 5, 1);
+}
+
+function box(x, y, open) {
+  const l = Math.round(x - BW / 2);
+  px('#a9c2ea', l - 3, y + BH - 1, BW + 6, 3);
+  if (open) px('#4a0914', l + 2, y - 3, BW - 4, 3);
+}
+function boxFront(x, y) {
+  const l = Math.round(x - BW / 2);
+  px('#c8202f', l, y, BW, BH); px('#e23b46', l, y, 4, BH); px('#8f1322', l + BW - 5, y, 5, BH); px('#8f1322', l, y + BH - 2, BW, 2);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < BW / 8; i++) {
+    const X = l + 6 + i * 8 + (j % 2) * 4, Y = y + 5 + j * 8;
+    if (X < l + BW - 6 && Math.abs(X - l - BW / 2) > 9) { px('#ffd9d6', X, Y - 1, 1, 3); px('#ffd9d6', X - 1, Y, 3, 1); }
+  }
+  px('#ffd45e', l + BW / 2 - 6, y, 12, BH); px('#fff0a8', l + BW / 2 - 6, y, 2, BH); px('#d99a2b', l + BW / 2 + 4, y, 2, BH);
+  px('#7d0f1c', l, y, BW, 1);
+}
+function lid(x, y, rot) {
+  g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(rot);
+  px('#e23b46', -BW / 2 - 3, -9, BW + 6, 9); px('#ff6d70', -BW / 2 - 3, -9, BW + 6, 2); px('#8f1322', -BW / 2 - 3, -1, BW + 6, 1);
+  px('#ffd45e', -6, -9, 12, 9); px('#fff0a8', -6, -9, 2, 9); px('#d99a2b', 4, -9, 2, 9);
+  const bow = ['..#####.....#####..','.#+++++#...#+++++#.','#++---++#.#++---++#','#++----+###+----++#','.#++--++#+#++--++#.','..#+++++#+#+++++#..','...####+###+####...','.....#++#.#++#.....','....#++#...#++#....'];
+  const pal = {'#':'#d99a2b','+':'#ffd45e','-':'#a8641c'};
+  bow.forEach((r, j) => [...r].forEach((c, i) => c !== '.' && px(pal[c], (i - 9.5) * 2, -26 + j * 2, 2, 2)));
+  g.restore();
+}
+
+function burst(x, y, n, pow, cols = pick(SPARK)) {
+  if (sparks.length > 700) return;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + rnd(-.1, .1), v = pow * (i % 3 ? 1 : .55) * rnd(.85, 1.1);
+    sparks.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(.9, 1.7), age: 0, c: cols});
+  }
+}
+function launch(x, y) { if (rockets.length < 8) rockets.push({x: x + rnd(-14, 14), y: floor - 8, x0: x, ty: y, age: 0, sx: 0, c: pick(SPARK)}); }
+
+const boxX = () => bx0 + (bx1 - bx0) * smooth((t - OPEN - .2) / 1.4);
+
+function step(dt) {
+  clock += dt;
+  const was = t;
+  if (t >= 0) t += dt;
+  const crossed = a => was < a && t >= a;
+  for (const s of snow) {
+    s.y += s.v * dt * (calm.matches ? .5 : 1); s.x += Math.sin(clock * .8 + s.p) * 5 * dt;
+    if (s.y > H) { s.y = -2; s.x = rnd(0, W); }
+  }
+  if (t >= 0 && !calm.matches) {
+    if (crossed(OPEN)) { burst(boxX(), rim, 60, 70, SPARK[1]); burst(boxX(), rim, 40, 45, SPARK[0]); }
+    LINES.forEach((L, i) => { if (crossed(L.at + FLY)) burst(L.cx, L.cy, 44, 62, SPARK[[3, 0, 1][i % 3]]); });
+    if (t > RISE - .4 && clock > nextShow) { launch(rnd(W * .08, W * .92), rnd(H * .06, H * .42)); nextShow = clock + rnd(.7, 1.7); }
+    if (HEARTS && t > DONE && clock > nextHeart) { hearts.push({x: boxX() + 3, y: rim - 30, age: 0, d: pick([-1, 1]) * rnd(20, 28)}); nextHeart = clock + 1.5; }
+  }
+  if (t > DONE && $('again').hidden) $('again').hidden = false;
+  if (crossed(calm.matches ? 1 : DONE)) $('say').textContent = 'Merry Christmas, Kuya Kim';
+  for (const r of rockets) r.age += dt / FLY;
+  rockets = rockets.filter(r => r.age < 1 || (burst(r.x0, r.ty, 42, rnd(38, 60), r.c), false));
+  for (const s of sparks) { s.age += dt; const k = Math.exp(-1.7 * dt); s.vx *= k; s.vy = s.vy * k + 22 * dt; s.x += s.vx * dt; s.y += s.vy * dt; }
+  sparks = sparks.filter(s => s.age < s.life);
+  for (const h of hearts) h.age += dt;
+  hearts = hearts.filter(h => h.age < 3);
+}
+
+function rocket(x0, y0, x1, y1, p, c) {
+  const e = out(p), x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
+  px('#ffffff', x, y, 2, 2);
+  for (let i = 1; i < 8; i++) px(c[i % 2], x + rnd(-.6, 1), y + i * 2, 1, 1);
+}
+
+function drawSnow(front) {
+  snow.forEach((s, i) => { if ((i % 4 === 0) === front) px(front || s.s > 1 ? '#ffffff' : '#b5c9f0', s.x, s.y, s.s, s.s); });
+}
+
+function draw() {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(bg, 0, 0);
+  const still = calm.matches, x = boxX(), opened = t >= (still ? 0 : OPEN);
+  drawSnow(false);
+
+  if (opened) {                                       // light pouring out of the box
+    const a = still ? .25 : Math.max(.22, 1 - (t - OPEN) * .55);
+    for (let i = -3; i <= 3; i++) {
+      const s = i * .2 + Math.sin(clock * .5 + i) * (still ? 0 : .04), len = H;
+      g.globalAlpha = a * .3; g.fillStyle = i % 2 ? '#ffe9a0' : '#ffd45e';
+      g.beginPath(); g.moveTo(x + i * 9 - 4, rim); g.lineTo(x + i * 9 + 4, rim);
+      g.lineTo(x + i * 9 + (s + .06) * len, rim - len); g.lineTo(x + i * 9 + (s - .06) * len, rim - len); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  for (const s of sparks) { const q = s.age / s.life; if (q > .7 && Math.random() < .4) continue; g.globalAlpha = 1 - q * .6; px(s.c[q < .35 ? 1 : 0], s.x, s.y); }
+  g.globalAlpha = 1;
+  for (const r of rockets) rocket(r.x, r.y, r.x0, r.ty, r.age, r.c);
+
+  // fireworks whose sparks become the words
+  if (t >= 0) LINES.forEach((L, li) => {
+    if (still) { g.globalAlpha = clamp(t / 1.2); for (const p of letters[li]) { px('#0b1437', p.x + 1, p.y + 1); } for (const p of letters[li]) px(p.c, p.x, p.y); g.globalAlpha = 1; return; }
+    const u = t - L.at;
+    if (u < 0) return;
+    if (u < FLY) return rocket(x, rim, L.cx, L.cy, u / FLY, [L.col[0], '#ffb347']);
+    const e = u - FLY, solid = e > BURST + FORM + .35;
+    if (solid) for (const p of letters[li]) px('#0b1437', p.x + 1, p.y + 1);
+    for (const p of letters[li]) {
+      if (solid) { px(Math.sin(clock * 2.4 + p.ph) > .985 ? '#ffffff' : p.c, p.x, p.y); continue; }
+      const r = p.v * out(e / BURST), m = smooth((e - BURST - p.d) / FORM), fall = 9 * e * e * (1 - m);
+      const sx = L.cx + Math.cos(p.a) * r, sy = L.cy + Math.sin(p.a) * r + fall;
+      px(p.c, sx + (p.x - sx) * m, sy + (p.y - sy) * m);
+    }
+  });
+
+  // gift
+  const shake = !still && t >= 0 && t < OPEN ? Math.round(Math.sin(t * 46) * (1 + t * 2.5)) : 0;
+  const hop = !still && t < 0 ? Math.max(0, Math.sin(clock * 2.6)) ** 6 * 4 : 0;
+  const by = rim - Math.round(hop);
+  box(x, rim, opened);
+  if (opened) {
+    for (const F of FACES) {
+      const e = still ? smooth(t / 1.2) : smooth((t - RISE - F.delay) / RISE_LEN);
+      if (e <= 0) continue;
+      g.save(); g.beginPath(); g.rect(0, 0, W, rim); g.clip();
+      if (still) g.globalAlpha = e;
+      const sway = !still && t > DONE ? Math.round(Math.sin(clock * 1.5 + F.dx * .1)) : 0;
+      g.drawImage(F.pic, Math.round(x + F.dx - F.w / 2) + sway, Math.round(rim - F.h + (still ? 0 : (1 - e) * (F.h + 4))));
+      g.restore();
+    }
+  }
+  boxFront(x + shake, by);
+  if (!opened) lid(x + shake, by + 2, shake * .012);
+  else if (!still && t < OPEN + 3) { const q = t - OPEN; lid(x + q * 50, rim - 150 * q + 62 * q * q, q * 3.2); }
+
+  for (const h of hearts) {
+    const X = Math.round(h.x + h.d * h.age + Math.sin(h.age * 4) * 2), Y = Math.round(h.y - h.age * 20);
+    g.globalAlpha = clamp((3 - h.age) * 1.5);
+    ['.##.##.','#######','#######','.#####.','..###..','...#...'].forEach((r, j) => [...r].forEach((c, i) => c === '#' && px(j === 1 && i === 1 ? '#ffffff' : '#ff4d6d', X + i - 3, Y + j)));
+    g.globalAlpha = 1;
+  }
+  drawSnow(true);
+
+  if (t < 0) {                                        // prompt
+    const s = 'TAP TO OPEN', x0 = Math.round(W / 2 - (s.length * 6 - 1) / 2), y0 = rim - 52 + (still ? 0 : Math.round(Math.sin(clock * 3)));
+    for (const [o, c] of [[1, '#0b1437'], [0, '#ffffff']]) [...s].forEach((ch, i) => FONT[ch].forEach((r, y) => [...r].forEach((b, k) => b === '1' && px(c, x0 + i * 6 + k + o, y0 + y + o))));
+  }
+  if (!still && t > OPEN && t < OPEN + .35) { g.globalAlpha = .55 * (1 - (t - OPEN) / .35); px('#fff4c9', 0, 0, W, H); g.globalAlpha = 1; }
+}
+
+function frame(now) {
+  step(Math.min(.05, (now - last) / 1000 || 0)); last = now;
+  draw(); requestAnimationFrame(frame);
+}
+
+$('tap').addEventListener('click', e => {
+  if (t < 0) { t = 0; $('tap').setAttribute('aria-label', 'Launch a firework'); return; }
+  if (t < OPEN || calm.matches) return;
+  const key = !e.detail;
+  launch(key ? rnd(W * .1, W * .9) : e.clientX / innerWidth * W, key ? H * .25 : Math.min(floor - 30, e.clientY / innerHeight * H));
+});
+$('again').addEventListener('click', () => {
+  t = -1; sparks = []; rockets = []; hearts = []; $('again').hidden = true; $('say').textContent = '';
+  $('tap').setAttribute('aria-label', 'Open the gift'); $('tap').focus({preventScroll: true});
+});
+// for checking a moment by hand: giftSeek(5) in the console runs the show to 5 seconds
+window.giftSeek = s => { t = 0; while (t < s) step(1 / 60); draw(); };
+// Safari's toolbar and rotation change the size late, so watch the canvas itself as well
+let size = '';
+const refit = () => { const r = cv.getBoundingClientRect(), k = r.width + 'x' + r.height + '@' + devicePixelRatio; if (r.width && r.height && k !== size) { size = k; layout(); } };
+addEventListener('resize', refit);
+addEventListener('orientationchange', () => setTimeout(refit, 300));
+if (window.ResizeObserver) { const watch = new ResizeObserver(refit); watch.observe(cv); }
+document.addEventListener('gesturestart', e => e.preventDefault());
+refit(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
